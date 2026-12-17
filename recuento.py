@@ -275,12 +275,16 @@ CATALOGO = {
     ],
 }
 
-UNIDADES = ["C", "K", "S", "P"]
+UNIDADES = ["C", "K", "S", "P", "PZ", "BAN", "MJOS", "BLS"]
 ETIQUETAS_UNIDAD = {
     "C": "C (Cajas)",
     "K": "K (Kilos)",
     "S": "S (Sacos)",
     "P": "P (Palets)",
+    "PZ": "PZ (Piezas)",
+    "BAN": "BAN (Bandejas)",
+    "MJOS": "MJOS (Manojos)",
+    "BLS": "BLS (Bolsas)",
 }
 
 if "conteo" not in st.session_state:
@@ -314,16 +318,16 @@ def generar_pdf_esteban():
     ancho_total = 200
     gap = 1.8
     ancho_col = (ancho_total - gap * 3) / 4
-    ancho_val = 11.5
+    ancho_val = 14.0
     ancho_nom = ancho_col - ancho_val
     alto_fila = 3.85
 
     hoy = date.today().strftime("%d/%m/%Y")
-    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_font("Helvetica", "B", 8.0)
     pdf.set_xy(margen_x, 5)
-    pdf.cell(ancho_total - 58, 5, texto_pdf(f"ESISTENCIAS   FRUTAS GISBERT S.L   -   FECHA: {hoy}"), align="L")
-    pdf.set_font("Helvetica", "B", 5.8)
-    pdf.cell(58, 5, texto_pdf("C=Cajas  K=Kilos  S=Sacos  P=Palets  |  V08"), align="R")
+    pdf.cell(ancho_total - 96, 5, texto_pdf(f"ESISTENCIAS   FRUTAS GISBERT S.L   -   FECHA: {hoy}"), align="L")
+    pdf.set_font("Helvetica", "B", 4.9)
+    pdf.cell(96, 5, texto_pdf("C=Cajas K=Kilos S=Sacos P=Palets PZ=Piezas BAN=Bandejas MJOS=Manojos BLS=Bolsas | V08"), align="R")
 
     def pintar_bloque(col_idx, y_inicio, titulo, items, mostrar_titulo=True):
         x = margen_x + col_idx * (ancho_col + gap)
@@ -337,9 +341,9 @@ def generar_pdf_esteban():
         for prod in items:
             valor = resumen_producto(prod)
             pdf.set_xy(x, y)
-            pdf.set_font("Helvetica", "", 5.1)
-            pdf.cell(ancho_nom, alto_fila, texto_pdf(prod[:29]), border=1, align="L")
-            pdf.set_font("Helvetica", "B", 5.4 if len(valor) <= 5 else 4.5)
+            pdf.set_font("Helvetica", "", 4.8)
+            pdf.cell(ancho_nom, alto_fila, texto_pdf(prod[:26]), border=1, align="L")
+            pdf.set_font("Helvetica", "B", 4.9 if len(valor) <= 6 else 4.0)
             pdf.cell(ancho_val, alto_fila, texto_pdf(valor), border=1, align="C")
             y += alto_fila
         return y
@@ -385,7 +389,7 @@ tab_contar, tab_resumen = st.tabs(["1. Contar por cámara", "2. Total para Esteb
 with tab_contar:
     zona = st.selectbox("¿En qué zona estás ahora?", ZONAS)
     seccion = st.selectbox("Sección de la hoja:", list(CATALOGO.keys()))
-    st.caption("Unidades: **C** = Cajas · **K** = Kilos · **S** = Sacos · **P** = Palets")
+    st.caption("Unidades: **C** = Cajas · **K** = Kilos · **S** = Sacos · **P** = Palets · **PZ** = Piezas · **BAN** = Bandejas · **MJOS** = Manojos · **BLS** = Bolsas")
     filtro = st.text_input("Buscar producto (opcional):", placeholder="Ej. PIMIENTO, TOMATE, NARANJA...")
 
     productos = [p for p in CATALOGO[seccion] if filtro.strip().upper() in p.upper()]
@@ -402,7 +406,7 @@ with tab_contar:
         st.session_state["unidades"][clave] = st.session_state[clave_uni]
         acum_txt = resumen_producto(prod)
 
-        c1, c2, c3 = st.columns([2.0, 1.25, 0.75])
+        c1, c2, c3 = st.columns([1.85, 1.15, 1.0])
         with c1:
             etiqueta = f"**{prod}**"
             if acum_txt:
@@ -442,7 +446,7 @@ with tab_resumen:
 
     lineas = [
         "ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)",
-        "C=Cajas | K=Kilos | S=Sacos | P=Palets",
+        "C=Cajas | K=Kilos | S=Sacos | P=Palets | PZ=Piezas | BAN=Bandejas | MJOS=Manojos | BLS=Bolsas",
         "",
     ]
     for sec, lista in CATALOGO.items():
