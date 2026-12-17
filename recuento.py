@@ -290,58 +290,76 @@ def texto_pdf(cadena):
 def generar_pdf_esteban():
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=False)
-    margen_x = 8
-    margen_sup = 8
-    ancho_col = 62
-    gap_col = 4
-    alto_fila = 4.3
-    limite_y = 287
+    pdf.add_page()
 
-    def encabezado(p):
-        p.add_page()
-        p.set_font("Helvetica", "B", 10)
-        hoy = date.today().strftime("%d/%m/%Y")
-        p.set_xy(margen_x, margen_sup)
-        p.cell(194, 5.5, texto_pdf(f"ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)   -   FECHA: {hoy}"), border=1, align="C")
+    margen_x = 5
+    ancho_total = 200
+    gap = 1.8
+    ancho_col = (ancho_total - gap * 3) / 4
+    ancho_val = 9.5
+    ancho_nom = ancho_col - ancho_val
+    alto_fila = 3.85
 
-    encabezado(pdf)
-    col_idx = 0
-    y = margen_sup + 7
+    hoy = date.today().strftime("%d/%m/%Y")
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_xy(margen_x, 5)
+    pdf.cell(ancho_total - 46, 5, texto_pdf(f"ESISTENCIAS   FRUTAS GISBERT S.L   -   FECHA: {hoy}"), align="L")
+    pdf.set_font("Helvetica", "B", 6.5)
+    pdf.cell(46, 5, texto_pdf("VERSION 08  02/02/2025"), align="R")
 
-    def avanzar_fila():
-        nonlocal col_idx, y
-        y += alto_fila
-        if y + alto_fila > limite_y:
-            col_idx += 1
-            y = margen_sup + 7
-            if col_idx >= 3:
-                encabezado(pdf)
-                col_idx = 0
-
-    for seccion, lista in CATALOGO.items():
-        if y + alto_fila * 2 > limite_y:
-            col_idx += 1
-            y = margen_sup + 7
-            if col_idx >= 3:
-                encabezado(pdf)
-                col_idx = 0
-        x = margen_x + col_idx * (ancho_col + gap_col)
-        pdf.set_fill_color(220, 225, 232)
-        pdf.set_font("Helvetica", "B", 6.8)
-        pdf.set_xy(x, y)
-        pdf.cell(ancho_col, alto_fila, texto_pdf(seccion), border=1, fill=True, align="C")
-        avanzar_fila()
-
-        for prod in lista:
-            x = margen_x + col_idx * (ancho_col + gap_col)
+    def pintar_bloque(col_idx, y_inicio, titulo, items, mostrar_titulo=True):
+        x = margen_x + col_idx * (ancho_col + gap)
+        y = y_inicio
+        if mostrar_titulo:
+            pdf.set_fill_color(218, 223, 230)
+            pdf.set_font("Helvetica", "B", 6.0)
+            pdf.set_xy(x, y)
+            pdf.cell(ancho_col, alto_fila, texto_pdf(titulo), border=1, fill=True, align="C")
+            y += alto_fila
+        for prod in items:
             tot = total_producto(prod)
             valor = formato_num(tot) if tot > 0 else ""
             pdf.set_xy(x, y)
-            pdf.set_font("Helvetica", "", 6.2)
-            pdf.cell(ancho_col - 12, alto_fila, texto_pdf(prod[:35]), border=1, align="L")
-            pdf.set_font("Helvetica", "B", 6.8)
-            pdf.cell(12, alto_fila, texto_pdf(valor), border=1, align="C")
-            avanzar_fila()
+            pdf.set_font("Helvetica", "", 5.2)
+            pdf.cell(ancho_nom, alto_fila, texto_pdf(prod[:31]), border=1, align="L")
+            pdf.set_font("Helvetica", "B", 5.8)
+            pdf.cell(ancho_val, alto_fila, texto_pdf(valor), border=1, align="C")
+            y += alto_fila
+        return y
+
+    y0 = 11.5
+    verdura = CATALOGO["VERDURA"]
+    corte_verdura = verdura.index("LOMBARDA") + 1
+    verdura_col2 = verdura[:corte_verdura]
+    verdura_col3 = verdura[corte_verdura:]
+
+    brotes = CATALOGO["BROTES Y GERMINADOS"]
+    brotes_col2 = brotes[:9]
+    brotes_col3 = brotes[9:]
+
+    # Columna 1: FRUTA + PATATAS
+    y1 = pintar_bloque(0, y0, "FRUTA", CATALOGO["FRUTA"])
+    pintar_bloque(0, y1 + 1.5, "PATATAS", CATALOGO["PATATAS"])
+
+    # Columna 2: VERDURA (1ª parte) + BROTES Y GERMINADOS (1ª parte)
+    y2 = pintar_bloque(1, y0, "VERDURA", verdura_col2)
+    x_brotes = margen_x + 1 * (ancho_col + gap)
+    y_brotes = max(y2 + 1.5, y0 + 56 * alto_fila)
+    pdf.set_fill_color(218, 223, 230)
+    pdf.set_font("Helvetica", "B", 6.0)
+    pdf.set_xy(x_brotes, y_brotes)
+    pdf.cell(ancho_col * 2 + gap, alto_fila, texto_pdf("BROTES   Y   GERMINADOS"), border=1, fill=True, align="C")
+    pintar_bloque(1, y_brotes + alto_fila, "", brotes_col2, mostrar_titulo=False)
+
+    # Columna 3: VERDURA (2ª parte) + BROTES Y GERMINADOS (2ª parte)
+    pintar_bloque(2, y0, "VERDURA", verdura_col3)
+    pintar_bloque(2, y_brotes + alto_fila, "", brotes_col3, mostrar_titulo=False)
+
+    # Columna 4: 4ª GAMA + FRUTAS DEL BOSQUE + MINIS Y VARIOS + HIERBAS AROMATICAS
+    y4 = pintar_bloque(3, y0, "4ª GAMA / FLORETTE", CATALOGO["4ª GAMA / FLORETTE"])
+    y4 = pintar_bloque(3, y4 + 1.5, "FRUTAS   DEL   BOSQUE", CATALOGO["FRUTAS DEL BOSQUE"])
+    y4 = pintar_bloque(3, y4 + 1.5, "MINIS   Y   VARIOS", CATALOGO["MINIS Y VARIOS"])
+    pintar_bloque(3, y4 + 1.5, "HIERBAS   AROMATICAS", CATALOGO["HIERBAS AROMATICAS"])
 
     return bytes(pdf.output())
 
