@@ -356,8 +356,11 @@ with tab_contar:
 
     for prod in productos:
         clave = f"{zona}::{prod}"
-        actual = float(st.session_state["conteo"].get(clave, 0.0))
+        if clave not in st.session_state:
+            st.session_state[clave] = float(st.session_state["conteo"].get(clave, 0.0))
+        st.session_state["conteo"][clave] = float(st.session_state[clave])
         acum = total_producto(prod)
+
         c1, c2 = st.columns([2.2, 1.3])
         with c1:
             etiqueta = f"**{prod}**"
@@ -365,15 +368,14 @@ with tab_contar:
                 etiqueta += f"  *(Total: {formato_num(acum)})*"
             st.markdown(etiqueta)
         with c2:
-            nuevo = st.number_input(
+            st.number_input(
                 prod,
                 min_value=0.0,
                 step=1.0,
-                value=actual,
                 key=clave,
                 label_visibility="collapsed",
             )
-            st.session_state["conteo"][clave] = nuevo
+            st.session_state["conteo"][clave] = float(st.session_state[clave])
 
 with tab_resumen:
     st.subheader("Hoja completa en el formato de Esteban")
