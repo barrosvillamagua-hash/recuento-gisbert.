@@ -1,4 +1,6 @@
 import streamlit as st
+from fpdf import FPDF
+from datetime import date
 
 st.set_page_config(page_title="Recuento Frutas Gisbert", page_icon="📦", layout="centered")
 st.title("📦 Existencias Frutas Gisbert S.L.")
@@ -282,6 +284,67 @@ def total_producto(prod):
 def formato_num(val):
     return str(int(val)) if val == int(val) else f"{val:g}"
 
+def texto_pdf(cadena):
+    return cadena.encode("latin-1", "replace").decode("latin-1")
+
+def generar_pdf_esteban():
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=False)
+    margen_x = 8
+    margen_sup = 8
+    ancho_col = 62
+    gap_col = 4
+    alto_fila = 4.3
+    limite_y = 287
+
+    def encabezado(p):
+        p.add_page()
+        p.set_font("Helvetica", "B", 10)
+        hoy = date.today().strftime("%d/%m/%Y")
+        p.set_xy(margen_x, margen_sup)
+        p.cell(194, 5.5, texto_pdf(f"ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)   -   FECHA: {hoy}"), border=1, align="C")
+
+    encabezado(pdf)
+    col_idx = 0
+    y = margen_sup + 7
+
+    def avanzar_fila():
+        nonlocal col_idx, y
+        y += alto_fila
+        if y + alto_fila > limite_y:
+            col_idx += 1
+            y = margen_sup + 7
+            if col_idx >= 3:
+                encabezado(pdf)
+                col_idx = 0
+
+    for seccion, lista in CATALOGO.items():
+        if y + alto_fila * 2 > limite_y:
+            col_idx += 1
+            y = margen_sup + 7
+            if col_idx >= 3:
+                encabezado(pdf)
+                col_idx = 0
+        x = margen_x + col_idx * (ancho_col + gap_col)
+        pdf.set_fill_color(220, 225, 232)
+        pdf.set_font("Helvetica", "B", 6.8)
+        pdf.set_xy(x, y)
+        pdf.cell(ancho_col, alto_fila, texto_pdf(seccion), border=1, fill=True, align="C")
+        avanzar_fila()
+
+        for prod in lista:
+            x = margen_x + col_idx * (ancho_col + gap_col)
+            tot = total_producto(prod)
+            valor = formato_num(tot) if tot > 0 else ""
+            pdf.set_xy(x, y)
+            pdf.set_font("Helvetica", "", 6.2)
+            pdf.cell(ancho_col - 12, alto_fila, texto_pdf(prod[:35]), border=1, align="L")
+            pdf.set_font("Helvetica", "B", 6.8)
+            pdf.cell(12, alto_fila, texto_pdf(valor), border=1, align="C")
+            avanzar_fila()
+
+    return bytes(pdf.output())
+
 tab_contar, tab_resumen = st.tabs(["1. Contar por cámara", "2. Total para Esteban"])
 
 with tab_contar:
@@ -290,55 +353,3 @@ with tab_contar:
     filtro = st.text_input("Buscar producto (opcional):", placeholder="Ej. PIMIENTO, TOMATE, NARANJA...")
 
     productos = [p for p in CATALOGO[seccion] if filtro.strip().upper() in p.upper()]
-
-    for prod in productos:
-        clave = f"{zona}::{prod}"
-        actual = float(st.session_state["conteo"].get(clave, 0.0))
-        acum = total_producto(prod)
-        c1, c2 = st.columns([2.2, 1.3])
-        with c1:
-            etiqueta = f"**{prod}**"
-            if acum > 0:
-                etiqueta += f"  *(Total: {formato_num(acum)})*"
-            st.markdown(etiqueta)
-        with c2:
-            nuevo = st.number_input(
-                prod,
-                min_value=0.0,
-                step=1.0,
-                value=actual,
-                key=clave,
-                label_visibility="collapsed",
-            )
-            st.session_state["conteo"][clave] = nuevo
-
-with tab_resumen:
-    st.subheader("Total acumulado (orden exacto de la hoja)")
-    solo_con_stock = st.checkbox("Mostrar solo productos con cantidad mayor que 0", value=True)
-
-    lineas = ["ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)", ""]
-    for sec, lista in CATALOGO.items():
-        bloque = []
-        for prod in lista:
-            tot = total_producto(prod)
-            if not solo_con_stock or tot > 0:
-                bloque.append(f"{prod}: {formato_num(tot)}")
-        if bloque:
-            lineas.append(f"=== {sec} ===")
-            lineas.extend(bloque)
-            lineas.append("")
-
-    texto_final = "\n".join(lineas).strip()
-    st.text_area("Listo para copiar y mandar a Esteban por WhatsApp:", value=texto_final, height=380)
-
-    st.download_button(
-        label="💾 Descargar total (.txt)",
-        data=texto_final,
-        file_name="existencias_frutas_gisbert_total.txt",
-        mime="text/plain",
-    )
-
-    if st.button("🗑️ Reiniciar recuento a cero"):
-        for k in list(st.session_state.keys()):
-            del st.session_state[k]
-        st.rerun()
