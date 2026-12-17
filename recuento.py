@@ -275,22 +275,26 @@ CATALOGO = {
     ],
 }
 
-UNIDADES = ["C", "K", "S", "P", "PZ", "BAN", "MJOS", "BLS"]
+UNIDADES = ["C", "Kg", "S", "P", "PZ", "BAN", "MJOS", "BLS", "L"]
 ETIQUETAS_UNIDAD = {
     "C": "C (Cajas)",
-    "K": "K (Kilos)",
+    "Kg": "Kg (Kilos)",
     "S": "S (Sacos)",
     "P": "P (Palets)",
     "PZ": "PZ (Piezas)",
     "BAN": "BAN (Bandejas)",
     "MJOS": "MJOS (Manojos)",
     "BLS": "BLS (Bolsas)",
+    "L": "L (Litros)",
 }
 
 if "conteo" not in st.session_state:
     st.session_state["conteo"] = {}
 if "unidades" not in st.session_state:
     st.session_state["unidades"] = {}
+
+def unidad_por_defecto(prod):
+    return "L" if prod.startswith("ZUMO DE ") else "C"
 
 def formato_num(val):
     return str(int(val)) if val == int(val) else f"{val:g}"
@@ -301,7 +305,7 @@ def resumen_producto(prod):
         clave = f"{z}::{prod}"
         val = float(st.session_state["conteo"].get(clave, 0.0))
         if val > 0:
-            uni = st.session_state["unidades"].get(clave, "C")
+            uni = st.session_state["unidades"].get(clave, unidad_por_defecto(prod))
             sumas[uni] = sumas.get(uni, 0.0) + val
     partes = [f"{formato_num(sumas[u])}{u}" for u in UNIDADES if u in sumas]
     return "+".join(partes)
@@ -323,11 +327,11 @@ def generar_pdf_esteban():
     alto_fila = 3.85
 
     hoy = date.today().strftime("%d/%m/%Y")
-    pdf.set_font("Helvetica", "B", 8.0)
+    pdf.set_font("Helvetica", "B", 7.8)
     pdf.set_xy(margen_x, 5)
-    pdf.cell(ancho_total - 96, 5, texto_pdf(f"ESISTENCIAS   FRUTAS GISBERT S.L   -   FECHA: {hoy}"), align="L")
-    pdf.set_font("Helvetica", "B", 4.9)
-    pdf.cell(96, 5, texto_pdf("C=Cajas K=Kilos S=Sacos P=Palets PZ=Piezas BAN=Bandejas MJOS=Manojos BLS=Bolsas | V08"), align="R")
+    pdf.cell(ancho_total - 108, 5, texto_pdf(f"ESISTENCIAS   FRUTAS GISBERT S.L   -   FECHA: {hoy}"), align="L")
+    pdf.set_font("Helvetica", "B", 4.6)
+    pdf.cell(108, 5, texto_pdf("C=Cajas Kg=Kilos S=Sacos P=Palets PZ=Piezas BAN=Bandejas MJOS=Manojos BLS=Bolsas L=Litros | V08"), align="R")
 
     def pintar_bloque(col_idx, y_inicio, titulo, items, mostrar_titulo=True):
         x = margen_x + col_idx * (ancho_col + gap)
@@ -389,7 +393,7 @@ tab_contar, tab_resumen = st.tabs(["1. Contar por cámara", "2. Total para Esteb
 with tab_contar:
     zona = st.selectbox("¿En qué zona estás ahora?", ZONAS)
     seccion = st.selectbox("Sección de la hoja:", list(CATALOGO.keys()))
-    st.caption("Unidades: **C** = Cajas · **K** = Kilos · **S** = Sacos · **P** = Palets · **PZ** = Piezas · **BAN** = Bandejas · **MJOS** = Manojos · **BLS** = Bolsas")
+    st.caption("Unidades: **C** = Cajas · **Kg** = Kilos · **S** = Sacos · **P** = Palets · **PZ** = Piezas · **BAN** = Bandejas · **MJOS** = Manojos · **BLS** = Bolsas · **L** = Litros")
     filtro = st.text_input("Buscar producto (opcional):", placeholder="Ej. PIMIENTO, TOMATE, NARANJA...")
 
     productos = [p for p in CATALOGO[seccion] if filtro.strip().upper() in p.upper()]
@@ -400,7 +404,7 @@ with tab_contar:
         if clave not in st.session_state:
             st.session_state[clave] = float(st.session_state["conteo"].get(clave, 0.0))
         if clave_uni not in st.session_state:
-            st.session_state[clave_uni] = st.session_state["unidades"].get(clave, "C")
+            st.session_state[clave_uni] = st.session_state["unidades"].get(clave, unidad_por_defecto(prod))
 
         st.session_state["conteo"][clave] = float(st.session_state[clave])
         st.session_state["unidades"][clave] = st.session_state[clave_uni]
@@ -416,7 +420,7 @@ with tab_contar:
             st.number_input(
                 prod,
                 min_value=0.0,
-                step=1.0,
+                step=0.5,
                 key=clave,
                 label_visibility="collapsed",
             )
@@ -446,7 +450,7 @@ with tab_resumen:
 
     lineas = [
         "ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)",
-        "C=Cajas | K=Kilos | S=Sacos | P=Palets | PZ=Piezas | BAN=Bandejas | MJOS=Manojos | BLS=Bolsas",
+        "C=Cajas | Kg=Kilos | S=Sacos | P=Palets | PZ=Piezas | BAN=Bandejas | MJOS=Manojos | BLS=Bolsas | L=Litros",
         "",
     ]
     for sec, lista in CATALOGO.items():
