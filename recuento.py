@@ -353,3 +353,59 @@ with tab_contar:
     filtro = st.text_input("Buscar producto (opcional):", placeholder="Ej. PIMIENTO, TOMATE, NARANJA...")
 
     productos = [p for p in CATALOGO[seccion] if filtro.strip().upper() in p.upper()]
+
+    for prod in productos:
+        clave = f"{zona}::{prod}"
+        actual = float(st.session_state["conteo"].get(clave, 0.0))
+        acum = total_producto(prod)
+        c1, c2 = st.columns([2.2, 1.3])
+        with c1:
+            etiqueta = f"**{prod}**"
+            if acum > 0:
+                etiqueta += f"  *(Total: {formato_num(acum)})*"
+            st.markdown(etiqueta)
+        with c2:
+            nuevo = st.number_input(
+                prod,
+                min_value=0.0,
+                step=1.0,
+                value=actual,
+                key=clave,
+                label_visibility="collapsed",
+            )
+            st.session_state["conteo"][clave] = nuevo
+
+with tab_resumen:
+    st.subheader("Hoja completa en el formato de Esteban")
+
+    pdf_bytes = generar_pdf_esteban()
+    st.download_button(
+        label="📄 Descargar hoja PDF completa para Esteban",
+        data=pdf_bytes,
+        file_name=f"existencias_frutas_gisbert_{date.today().strftime('%Y-%m-%d')}.pdf",
+        mime="application/pdf",
+        type="primary",
+    )
+
+    solo_con_stock = st.checkbox("Mostrar en la vista previa solo productos con cantidad mayor que 0", value=False)
+
+    lineas = ["ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)", ""]
+    for sec, lista in CATALOGO.items():
+        bloque = []
+        for prod in lista:
+            tot = total_producto(prod)
+            if not solo_con_stock or tot > 0:
+                val = formato_num(tot) if tot > 0 else ""
+                bloque.append(f"{prod}: {val}" if val else f"{prod}:")
+        if bloque:
+            lineas.append(f"=== {sec} ===")
+            lineas.extend(bloque)
+            lineas.append("")
+
+    texto_final = "\n".join(lineas).strip()
+    st.text_area("Vista previa / texto para WhatsApp:", value=texto_final, height=340)
+
+    if st.button("🗑️ Reiniciar recuento a cero"):
+        for k in list(st.session_state.keys()):
+            del st.session_state[k]
+        st.rerun()
