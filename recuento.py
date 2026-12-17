@@ -275,14 +275,32 @@ CATALOGO = {
     ],
 }
 
+UNIDADES = ["C", "K", "S", "P"]
+ETIQUETAS_UNIDAD = {
+    "C": "C (Cajas)",
+    "K": "K (Kilos)",
+    "S": "S (Sacos)",
+    "P": "P (Palets)",
+}
+
 if "conteo" not in st.session_state:
     st.session_state["conteo"] = {}
-
-def total_producto(prod):
-    return sum(st.session_state["conteo"].get(f"{z}::{prod}", 0.0) for z in ZONAS)
+if "unidades" not in st.session_state:
+    st.session_state["unidades"] = {}
 
 def formato_num(val):
     return str(int(val)) if val == int(val) else f"{val:g}"
+
+def resumen_producto(prod):
+    sumas = {}
+    for z in ZONAS:
+        clave = f"{z}::{prod}"
+        val = float(st.session_state["conteo"].get(clave, 0.0))
+        if val > 0:
+            uni = st.session_state["unidades"].get(clave, "C")
+            sumas[uni] = sumas.get(uni, 0.0) + val
+    partes = [f"{formato_num(sumas[u])}{u}" for u in UNIDADES if u in sumas]
+    return "+".join(partes)
 
 def texto_pdf(cadena):
     return cadena.encode("latin-1", "replace").decode("latin-1")
@@ -296,16 +314,16 @@ def generar_pdf_esteban():
     ancho_total = 200
     gap = 1.8
     ancho_col = (ancho_total - gap * 3) / 4
-    ancho_val = 9.5
+    ancho_val = 11.5
     ancho_nom = ancho_col - ancho_val
     alto_fila = 3.85
 
     hoy = date.today().strftime("%d/%m/%Y")
-    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_font("Helvetica", "B", 8.5)
     pdf.set_xy(margen_x, 5)
-    pdf.cell(ancho_total - 46, 5, texto_pdf(f"ESISTENCIAS   FRUTAS GISBERT S.L   -   FECHA: {hoy}"), align="L")
-    pdf.set_font("Helvetica", "B", 6.5)
-    pdf.cell(46, 5, texto_pdf("VERSION 08  02/02/2025"), align="R")
+    pdf.cell(ancho_total - 58, 5, texto_pdf(f"ESISTENCIAS   FRUTAS GISBERT S.L   -   FECHA: {hoy}"), align="L")
+    pdf.set_font("Helvetica", "B", 5.8)
+    pdf.cell(58, 5, texto_pdf("C=Cajas  K=Kilos  S=Sacos  P=Palets  |  V08"), align="R")
 
     def pintar_bloque(col_idx, y_inicio, titulo, items, mostrar_titulo=True):
         x = margen_x + col_idx * (ancho_col + gap)
@@ -317,12 +335,11 @@ def generar_pdf_esteban():
             pdf.cell(ancho_col, alto_fila, texto_pdf(titulo), border=1, fill=True, align="C")
             y += alto_fila
         for prod in items:
-            tot = total_producto(prod)
-            valor = formato_num(tot) if tot > 0 else ""
+            valor = resumen_producto(prod)
             pdf.set_xy(x, y)
-            pdf.set_font("Helvetica", "", 5.2)
-            pdf.cell(ancho_nom, alto_fila, texto_pdf(prod[:31]), border=1, align="L")
-            pdf.set_font("Helvetica", "B", 5.8)
+            pdf.set_font("Helvetica", "", 5.1)
+            pdf.cell(ancho_nom, alto_fila, texto_pdf(prod[:29]), border=1, align="L")
+            pdf.set_font("Helvetica", "B", 5.4 if len(valor) <= 5 else 4.5)
             pdf.cell(ancho_val, alto_fila, texto_pdf(valor), border=1, align="C")
             y += alto_fila
         return y
@@ -368,22 +385,28 @@ tab_contar, tab_resumen = st.tabs(["1. Contar por cámara", "2. Total para Esteb
 with tab_contar:
     zona = st.selectbox("¿En qué zona estás ahora?", ZONAS)
     seccion = st.selectbox("Sección de la hoja:", list(CATALOGO.keys()))
+    st.caption("Unidades: **C** = Cajas · **K** = Kilos · **S** = Sacos · **P** = Palets")
     filtro = st.text_input("Buscar producto (opcional):", placeholder="Ej. PIMIENTO, TOMATE, NARANJA...")
 
     productos = [p for p in CATALOGO[seccion] if filtro.strip().upper() in p.upper()]
 
     for prod in productos:
         clave = f"{zona}::{prod}"
+        clave_uni = f"uni::{zona}::{prod}"
         if clave not in st.session_state:
             st.session_state[clave] = float(st.session_state["conteo"].get(clave, 0.0))
-        st.session_state["conteo"][clave] = float(st.session_state[clave])
-        acum = total_producto(prod)
+        if clave_uni not in st.session_state:
+            st.session_state[clave_uni] = st.session_state["unidades"].get(clave, "C")
 
-        c1, c2 = st.columns([2.2, 1.3])
+        st.session_state["conteo"][clave] = float(st.session_state[clave])
+        st.session_state["unidades"][clave] = st.session_state[clave_uni]
+        acum_txt = resumen_producto(prod)
+
+        c1, c2, c3 = st.columns([2.0, 1.25, 0.75])
         with c1:
             etiqueta = f"**{prod}**"
-            if acum > 0:
-                etiqueta += f"  *(Total: {formato_num(acum)})*"
+            if acum_txt:
+                etiqueta += f"  *(Total: {acum_txt})*"
             st.markdown(etiqueta)
         with c2:
             st.number_input(
@@ -394,6 +417,14 @@ with tab_contar:
                 label_visibility="collapsed",
             )
             st.session_state["conteo"][clave] = float(st.session_state[clave])
+        with c3:
+            st.selectbox(
+                f"Unidad {prod}",
+                UNIDADES,
+                key=clave_uni,
+                label_visibility="collapsed",
+            )
+            st.session_state["unidades"][clave] = st.session_state[clave_uni]
 
 with tab_resumen:
     st.subheader("Hoja completa en el formato de Esteban")
@@ -409,13 +440,16 @@ with tab_resumen:
 
     solo_con_stock = st.checkbox("Mostrar en la vista previa solo productos con cantidad mayor que 0", value=False)
 
-    lineas = ["ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)", ""]
+    lineas = [
+        "ESISTENCIAS FRUTAS GISBERT S.L (VERSION 08 02/02/2025)",
+        "C=Cajas | K=Kilos | S=Sacos | P=Palets",
+        "",
+    ]
     for sec, lista in CATALOGO.items():
         bloque = []
         for prod in lista:
-            tot = total_producto(prod)
-            if not solo_con_stock or tot > 0:
-                val = formato_num(tot) if tot > 0 else ""
+            val = resumen_producto(prod)
+            if not solo_con_stock or val:
                 bloque.append(f"{prod}: {val}" if val else f"{prod}:")
         if bloque:
             lineas.append(f"=== {sec} ===")
